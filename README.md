@@ -1,234 +1,335 @@
 # TravelHorizon
 
-## Run locally
+TravelHorizon is a travel website for discovering tours, exploring destinations, and contacting the team about travel experiences. It includes a public-facing website, an admin panel, customer authentication, and a backend API connected to PostgreSQL.
 
-Requires Node.js 20 or newer and PostgreSQL. Create a database, then copy
-`.env.example` to `.env` and set `DATABASE_URL` to its connection URL. Set the
-admin credentials if you want to enable the Admin Panel:
+## Features
 
-```sh
-cp .env.example .env
-# Set DATABASE_URL, ADMIN_USERNAME, and ADMIN_PASSWORD in .env.
+### Public website
+- Browse available tours and travel experiences.
+- Explore information about the company and its services.
+- View destination and tour images.
+- Contact the team through the website.
+
+### Customer accounts
+- Customer registration and login.
+- Secure password hashing using Node.js `scrypt`.
+- Session-based authentication using HTTP-only cookies.
+- Customer account page with profile information.
+- Logout functionality.
+- CSRF protection and same-origin request validation.
+- Rate limiting for authentication endpoints.
+
+### Admin panel
+- Admin login.
+- Manage website content and tour information.
+- Work with customer enquiries.
+- Protected admin functionality.
+
+### Backend
+- Node.js and Express.
+- PostgreSQL database.
+- Database migrations.
+- REST API endpoints.
+- Telegram enquiry integration.
+- Environment-based configuration.
+
+## Technology Stack
+
+| Area | Technology |
+|---|---|
+| Frontend | HTML, CSS, JavaScript |
+| Backend | Node.js, Express |
+| Database | PostgreSQL |
+| Database driver | `pg` |
+| Authentication | Session-based authentication, `scrypt` |
+| Security | CSRF protection, HTTP-only cookies, rate limiting |
+| Deployment | Render |
+| Version control | Git and GitHub |
+
+## Project Structure
+
+```text
+TravelHorizon/
+├── public/
+│   ├── index.html
+│   ├── tours.html
+│   ├── about.html
+│   ├── partners.html
+│   ├── experiences.html
+│   ├── contacts.html
+│   ├── admin-login.html
+│   ├── admin.html
+│   ├── account.html
+│   ├── css/
+│   ├── js/
+│   └── images/
+├── scripts/
+│   └── migrate-json-to-postgres.js
+├── test/
+├── database.js
+├── server.js
+├── package.json
+├── package-lock.json
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+└── README.md
+```
+
+*The structure above is a simplified overview; individual files and folders may vary as the project develops.*
+
+## Requirements
+
+Before running the project locally, make sure you have installed:
+
+- Node.js
+- npm
+- PostgreSQL
+- Docker Desktop (if using the provided Docker Compose configuration)
+- Git
+
+## Local Setup
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/risolatkhonmadaminova-sys/TravelHorizon.git
+cd TravelHorizon
+```
+
+### 2. Install dependencies
+
+```bash
 npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env` file in the project root using `.env.example` as a reference.
+
+Configure the required values, including:
+
+```env
+PORT=3000
+DATABASE_URL=your_postgresql_connection_string
+NODE_ENV=development
+```
+
+Add the other environment variables required by your local configuration, such as admin credentials and Telegram settings.
+
+**Important:** Never commit `.env` or expose database passwords, API keys, session secrets, or other credentials.
+
+### 4. Start PostgreSQL
+
+You can use a local PostgreSQL installation or the project's Docker Compose configuration.
+
+If using Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+Make sure the database connection details in your environment configuration match the database you are running.
+
+### 5. Run the application
+
+```bash
 npm start
 ```
 
-`npm start` first runs the one-time JSON seed migration, then starts the server.
-You can run `npm run db:migrate` separately; it is safe to rerun and leaves
-database content unchanged once the migration has been recorded. Open
-<http://localhost:3000>. Do not open the HTML files directly or use a static
-preview such as VS Code Live Server: API functionality requires the backend.
-Admin access is disabled until `ADMIN_USERNAME` and an `ADMIN_PASSWORD` of at
-least 12 characters are configured. Only a valid administrator session can
-change or restore site content, and the server checks that session and a CSRF
-token again when saving.
+The standard local address is:
 
-The original `data/content.json` and `data/catalog.json` files are retained as
-one-time migration seeds. Ongoing content reads and writes go through the
-backend to PostgreSQL; the JSON files are not updated by the application.
+[http://localhost:3000](http://localhost:3000)
 
-The credentials are server environment variables and are never sent to the
-browser. Keep them private and do not commit them. Set `PORT` to change the
-default port (`3000`).
+The application uses the `PORT` environment variable. If it is not specified, the default port is `3000`.
 
-## Telegram enquiries
+For a separate local test-server run, you can use another port:
 
-Create a bot with Telegram's `@BotFather`, start a chat with that bot (or add it
-to the company group), then configure `TELEGRAM_BOT_TOKEN` and
-`TELEGRAM_CHAT_ID` on the server. The contact form sends enquiries through the
-backend to that chat; the bot token is never included in the website or browser
-requests. To find the chat ID, send a message to the bot and inspect the
-`chat.id` value returned by Telegram's `getUpdates` API. For a group, add the bot
-to the group first. The bot must be allowed to post in the target chat.
-
-Keep the bot token private and rotate it with `@BotFather` if it is exposed.
-Contact enquiries are rate-limited per IP address.
-
-## Tour and photo sourcing
-
-Displayed prices are indicative provider "from" rates checked on 2 November
-2026, not date-specific quotes. Song-Kul and Kel-Suu show "Rate on request"
-because no public price was listed. Confirm the final price, current access,
-availability, and trip details when enquiring.
-
-The catalog editor accepts HTTPS image URLs from Wikimedia Commons
-(`thumb.wikimedia.org` or `upload.wikimedia.org`) and requires photographer and
-license attribution. Follow each license's attribution and share-alike terms
-when reusing an image.
-
-## Local PostgreSQL with Docker Compose
-
-Install and start Docker Desktop first. Keep your existing `.env` file and
-credentials; do not overwrite it. If this is a fresh checkout without `.env`,
-create it from the example:
-
-```sh
-test -f .env || cp .env.example .env
+```bash
+PORT=3001 node server.js
 ```
 
-In `.env`, set a strong, unique local `POSTGRES_PASSWORD`. Set `DATABASE_URL`
-to the matching PostgreSQL connection URL, for example:
+Then open:
 
-```dotenv
-POSTGRES_DB=travelhorizon
-POSTGRES_USER=travelhorizon_user
-POSTGRES_PASSWORD=your-strong-local-password
-DATABASE_URL=postgresql://travelhorizon_user:your-strong-local-password@localhost:5432/travelhorizon
+[http://localhost:3001](http://localhost:3001)
+
+If the server listens on `0.0.0.0`, use `localhost` in your browser when accessing it from the same computer. `0.0.0.0` is the server's bind address, not the usual browser address.
+
+## Database
+
+TravelHorizon uses PostgreSQL to store application data.
+
+The database includes information related to:
+
+- Tours and website content.
+- Customer accounts.
+- Customer sessions.
+- Enquiries and other application data.
+
+Database initialization and schema updates are handled through migration scripts.
+
+### Run database migrations
+
+```bash
+npm run db:migrate
 ```
 
-Use the same database name, user, and password in both settings. If the
-password contains URL-special characters, percent-encode it in `DATABASE_URL`.
-Never commit `.env`; `.gitignore` already excludes it.
+The standard application startup command also runs the configured pre-start migration script.
 
-From the TravelHorizon project root in VS Code Terminal:
+### Database safety
 
-1. Start the database container:
+- Keep database credentials in environment variables.
+- Do not commit `.env` files.
+- Use a separate test database for automated tests.
+- Never run automated tests against the production database.
+- Back up important production data before performing database maintenance.
 
-   ```sh
-   docker compose up -d
-   ```
+## Customer Authentication
 
-2. Check container health and startup logs:
+The customer authentication system supports registration, login, account access, and logout.
 
-   ```sh
-   docker compose ps
-   docker compose logs postgres
-   ```
+### Authentication endpoints
 
-   Wait until the `postgres` service reports `healthy`.
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/customer/csrf` | Obtain a CSRF token |
+| POST | `/api/customer/register` | Register a customer |
+| POST | `/api/customer/login` | Log in |
+| GET | `/api/customer/me` | Get the current customer |
+| POST | `/api/customer/logout` | Log out |
 
-3. The Node.js backend connects using `DATABASE_URL` from `.env`. Run the
-   existing JSON-to-PostgreSQL import:
+### Security implementation
 
-   ```sh
-   npm run db:migrate
-   ```
+- Passwords are hashed using `scrypt` with a random salt.
+- Session tokens are generated using cryptographically secure random bytes.
+- Only SHA-256 hashes of session tokens are stored in the database.
+- Session cookies are HTTP-only.
+- CSRF protection is applied to relevant customer requests.
+- Same-origin validation helps protect authentication requests.
+- Authentication endpoints use rate limiting.
+- Sessions have a 30-day expiration period.
+- Cookies use `Secure` in production and `SameSite=Strict`.
 
-   The command is safe to rerun; an already-imported database is not
-   overwritten.
+The frontend does not store customer passwords or session tokens in `localStorage`.
 
-4. Start the application (this also runs the safe migration hook):
+## Admin Panel
 
-   ```sh
-   npm start
-   ```
+The project includes a protected admin area for managing website content.
 
-   Open <http://localhost:3000>.
+The admin interface is available locally at:
 
-5. To inspect the schema, migration record, and imported tours/experiences:
+[http://localhost:3000/admin.html](http://localhost:3000/admin.html)
 
-   ```sh
-   docker compose exec postgres psql -U travelhorizon_user -d travelhorizon -c '\dt'
-   docker compose exec postgres psql -U travelhorizon_user -d travelhorizon -c 'SELECT name, applied_at FROM schema_migrations;'
-   docker compose exec postgres psql -U travelhorizon_user -d travelhorizon -c 'SELECT kind, COUNT(*) FROM catalog_items GROUP BY kind ORDER BY kind;'
-   docker compose exec postgres psql -U travelhorizon_user -d travelhorizon -c 'SELECT id, kind, sort_order FROM catalog_items ORDER BY kind, sort_order;'
-   ```
+The admin login page is available at:
 
-6. Stop the container without deleting its data:
+[http://localhost:3000/admin-login.html](http://localhost:3000/admin-login.html)
 
-   ```sh
-   docker compose stop postgres
-   ```
+Use the configured admin credentials from your environment variables.
 
-   Or use `docker compose down`; it preserves the named data volume. **Do not
-   use `docker compose down -v`**, which deletes the database volume.
+## API Documentation
 
-7. Restart and verify persistence:
+The backend provides API documentation through Swagger UI.
 
-   ```sh
-   docker compose start postgres
-   docker compose ps
-   docker compose exec postgres psql -U travelhorizon_user -d travelhorizon -c 'SELECT kind, COUNT(*) FROM catalog_items GROUP BY kind ORDER BY kind;'
-   ```
+When the local server is running, open:
 
-   The catalog counts and records should remain present after the restart. The
-   persistent named volume is `travelhorizon_postgres_data`.
+[http://localhost:3000/api-docs](http://localhost:3000/api-docs)
 
-This Compose service is for local development only. On Render, set
-`DATABASE_URL` to the hosted Render PostgreSQL URL; Render does not need Docker
-or this local container.
+If you start the application on another port, replace `3000` with that port.
 
-## Deploy to Render
+## Testing
 
-Create a **PostgreSQL** database and a **Web Service** in Render, then connect
-the service to the database. Use the repository root, choose the Node runtime,
-and enter:
+The project includes automated tests for backend functionality, database operations, and authentication.
 
-- **Build Command:** `npm install`
-- **Start Command:** `npm start`
+Install dependencies first:
 
-The server listens on Render's `PORT` and on `0.0.0.0`. Render supplies `PORT`;
-do not set it yourself.
+```bash
+npm install
+```
 
-In the web service's **Environment** settings, add:
+Run the test suite:
 
-- `DATABASE_URL` = the PostgreSQL database's **Internal Database URL**. If the
-  service and database are in different regions, use the database's External
-  URL instead. Keep the URL private.
-- `NODE_ENV` = `production`, so administrator session cookies use the Secure
-  flag.
-
-Do not remove or overwrite any existing environment variables. Admin login is
-optional; set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (at least 12 characters)
-privately to enable it. Telegram enquiries are optional; set
-`TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` privately to enable delivery. Render
-supplies `PORT`.
-
-On its first start, the `npm start` prestart hook creates the tables and imports
-the JSON seed files once. Later starts use PostgreSQL and do not overwrite
-database edits.
-
-Never put real credentials in source files or commit them. Admin sessions are
-kept in server memory and expire after 12 hours. If Telegram variables are
-missing or Telegram is unavailable, the contact form reports delivery failure
-without affecting the rest of the website.
-
-### Content storage and persistence
-
-PostgreSQL is the source of truth for page-content overrides and all tours and
-experiences. The schema contains:
-
-- `site_content`: localized page-copy overrides as JSONB.
-- `catalog_items`: one row per tour or experience, including its type, order,
-  filters/topic, localized fields, image attribution, and listing URL.
-- `catalog_state`: whether the catalog has been initialized or reset.
-- `users`: customer account records, including password hashes and salts.
-- `customer_sessions`: hashed customer session tokens, expiry times, and user
-  references. Sessions are removed automatically when their user is deleted.
-- `schema_migrations`: records applied database migrations.
-
-The JSON files are retained and versioned only as the initial import source;
-the application does not use them for API reads or writes after migration.
-
-To migrate manually, set `DATABASE_URL` to the target database and run
-`npm run db:migrate` from the project directory. This imports every localized
-field, image attribution, tour filter, and experience link from the existing
-seed files. A migration record makes repeat runs safe and prevents overwriting
-subsequent Admin Panel edits. The normal server startup also initializes the
-schema. `npm start` applies the migrations first, including the customer-auth
-schema migration. The `users` and `customer_sessions` tables provide database
-storage for the customer registration, login, profile, and logout API. Session
-tokens are stored as hashes and expire after 30 days.
-
-## Tests
-
-```sh
+```bash
 npm test
 ```
 
-To test the app locally, run `npm install`, then `npm test`, then `npm start`.
-Set up PostgreSQL and configure `DATABASE_URL` before `npm start`. Open
-<http://localhost:3000>. You can check the public JSON endpoints with
-`curl http://localhost:3000/api/content` and
-`curl http://localhost:3000/api/catalog`. Interactive OpenAPI documentation
-for the existing public and admin API operations is available at
-<http://localhost:3000/api-docs>. Admin editing remains disabled unless you
-configure private credentials. Sign in at
-<http://localhost:3000/admin.html> to add, edit, delete, or restore catalog
-entries and update page text. Changes are immediately written to PostgreSQL;
-refreshing the page reloads them from the API.
+### Testing database
 
-The regular API tests use an isolated test store. To also run the PostgreSQL
-integration test against a disposable test database, set `TEST_DATABASE_URL`
-and run `npm test`; the test creates and removes its own temporary schema.
-Never point `TEST_DATABASE_URL` at a production database.
+Automated database tests must use a separate test database.
+
+Configure `TEST_DATABASE_URL` for the test environment and make sure the test database is running before executing database tests.
+
+**Never point `TEST_DATABASE_URL` to the production database.**
+
+## Deployment
+
+The application is deployed using Render.
+
+### Deployment overview
+
+1. Push the latest project changes to GitHub.
+2. Connect the GitHub repository to Render.
+3. Configure the build and start commands.
+4. Add the required environment variables.
+5. Configure the production PostgreSQL connection.
+6. Deploy the application.
+7. Verify the public website and backend endpoints.
+
+### Environment variables
+
+Configure the required production environment variables in the Render dashboard.
+
+These may include:
+
+- `NODE_ENV`
+- `DATABASE_URL`
+- Admin credentials and authentication secrets.
+- Telegram bot configuration.
+- Any other variables required by the application.
+
+Do not put secrets directly into source code or commit them to GitHub.
+
+### Port configuration
+
+Render provides the application port through the `PORT` environment variable. The application should use this value rather than relying on a hardcoded production port.
+
+### Production verification
+
+After deployment, verify:
+
+- The public website loads.
+- Customer registration works.
+- Customer login works.
+- The account page displays the correct customer information.
+- Logout works.
+- Admin authentication works.
+- Database-backed functionality works.
+- Contact and enquiry functionality works.
+
+## Version Control
+
+The project is maintained using Git and GitHub.
+
+To upload changes:
+
+```bash
+git add .
+git commit -m "Describe your changes"
+git push origin main
+```
+
+Make sure sensitive files and local configuration are excluded through `.gitignore`.
+
+## Future Improvements
+
+Potential future improvements include:
+
+- Expanding tour management functionality.
+- Improving the admin dashboard.
+- Adding customer booking functionality.
+- Improving analytics and reporting.
+- Adding further automated tests.
+- Enhancing the responsive design and accessibility.
+
+## Author
+
+Developed as an academic software development project.
