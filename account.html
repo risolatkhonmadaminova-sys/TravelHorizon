@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f1e8" />
+    <meta
+      name="description"
+      content="View your TravelHorizon customer account."
+    />
+    <title data-i18n="site.account.title">Your account — TravelHorizon</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body data-page="account" class="customer-page">
+    <header class="site-header">
+      <a
+        class="wordmark"
+        href="index.html"
+        aria-label="TravelHorizon home"
+        data-i18n-aria="brand.home"
+      >
+        <span class="wordmark-mark">TH</span>
+        <span>Travel<span class="wordmark-light">Horizon</span></span>
+      </a>
+      <button
+        class="menu-toggle"
+        type="button"
+        aria-label="Open menu"
+        data-i18n-aria="menu.open"
+        aria-expanded="false"
+        aria-controls="main-nav"
+      >
+        <span></span><span></span>
+      </button>
+      <nav
+        class="main-nav"
+        id="main-nav"
+        aria-label="Main navigation"
+        data-i18n-aria="nav.aria"
+      >
+        <a href="index.html" data-page-link="home" data-i18n="nav.home">Home</a>
+        <a href="tours.html" data-page-link="tours" data-i18n="nav.tours">Tours</a>
+        <a href="about.html" data-page-link="about" data-i18n="nav.about">About Us</a>
+        <a href="partners.html" data-page-link="partners" data-i18n="nav.partners">Partners</a>
+        <a href="experiences.html" data-page-link="experiences" data-i18n="nav.experiences">Experiences</a>
+        <a href="contacts.html" data-page-link="contacts" data-i18n="nav.contacts">Contacts</a>
+      </nav>
+      <label class="language-control">
+        <span class="sr-only" data-i18n="language.label">Choose language</span>
+        <select
+          id="language-select"
+          aria-label="Choose language"
+          data-i18n-aria="language.label"
+        >
+          <option value="en">EN</option>
+          <option value="ru">RU</option>
+          <option value="ky">KY</option>
+        </select>
+      </label>
+      <a class="header-cta" href="contacts.html#enquiry">
+        <span data-i18n="nav.plan">Plan a trip</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+    </header>
+    <main class="customer-auth-main customer-account-main">
+      <section class="customer-auth-card" aria-labelledby="customer-account-title">
+        <p class="eyebrow dark-eyebrow" data-i18n="customer.account.kicker">
+          YOUR TRAVELHORIZON ACCOUNT
+        </p>
+        <h1 id="customer-account-title" data-i18n="customer.account.title">
+          Your account.
+        </h1>
+        <p
+          id="customer-account-status"
+          class="customer-form-status"
+          role="status"
+          aria-live="polite"
+          data-i18n="customer.account.loading"
+        >
+          Loading your profile…
+        </p>
+        <section id="customer-profile" class="customer-profile" hidden>
+          <dl class="customer-profile-fields" hidden>
+            <div>
+              <dt data-i18n="customer.account.name">Name</dt>
+              <dd data-customer-profile="name"></dd>
+            </div>
+            <div>
+              <dt data-i18n="customer.account.email">Email</dt>
+              <dd data-customer-profile="email"></dd>
+            </div>
+          </dl>
+        </section>
+        <button
+          id="customer-account-retry"
+          class="admin-secondary-button"
+          type="button"
+          data-i18n="customer.account.retry"
+          hidden
+        >
+          Try again
+        </button>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <a class="wordmark footer-wordmark" href="index.html">
+        <span class="wordmark-mark">TH</span>
+        <span>Travel<span class="wordmark-light">Horizon</span></span>
+      </a>
+      <p data-i18n="footer.note">Made with care in Kyrgyzstan.</p>
+      <div class="footer-links">
+        <a href="contacts.html#enquiry" data-i18n="footer.contact"
+          >Send an enquiry ↗</a
+        >
+        <a href="admin.html">Site editor</a>
+        <span data-i18n="footer.copyright">© 2026 TravelHorizon</span>
+      </div>
+    </footer>
+  </body>
+</html>

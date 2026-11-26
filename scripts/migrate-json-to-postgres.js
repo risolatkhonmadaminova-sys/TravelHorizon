@@ -6,6 +6,7 @@ const path = require("node:path");
 const {
   createPool,
   initializeDatabase,
+  migrateCustomerAuth,
   migrateJsonSeeds,
 } = require("../database");
 const { normalizeCatalog, normalizeContent } = require("../server");
@@ -21,10 +22,16 @@ async function main() {
       normalizeContent,
       normalizeCatalog,
     });
+    const customerAuthMigration = await migrateCustomerAuth(pool);
     console.log(
       result.applied
         ? "JSON seed data imported into PostgreSQL."
         : "JSON seed migration was already applied; database content was left unchanged.",
+    );
+    console.log(
+      customerAuthMigration.applied
+        ? "Customer authentication tables were created."
+        : "Customer authentication migration was already applied.",
     );
   } catch (error) {
     console.error(error.message);

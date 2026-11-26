@@ -7,15 +7,19 @@ const express = require("express");
 const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
+const { promisify } = require("node:util");
 const swaggerJsdoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
 const {
+  assertCustomerAuthMigrationApplied,
   assertJsonMigrationApplied,
   createContentStore,
+  createCustomerAuthStore,
   createPool,
   initializeDatabase,
 } = require("./database");
 
+const scrypt = promisify(crypto.scrypt);
 const rootDirectory = __dirname;
 const swaggerDocument = swaggerJsdoc({
   definition: {
@@ -24,7 +28,7 @@ const swaggerDocument = swaggerJsdoc({
       title: "TravelHorizon API",
       version: "1.0.0",
       description:
-        "API for TravelHorizon public catalog and content, contact enquiries, and protected admin operations.",
+        "API for TravelHorizon public content, customer authentication, contact enquiries, and protected admin operations.",
     },
     servers: [{ url: "/" }],
   },
@@ -51,22 +55,33 @@ const staticFiles = new Set([
   "about.html",
   "admin-login.html",
   "admin.html",
+  "account.html",
   "contacts.html",
+  "login.html",
   "experiences.html",
   "index.html",
   "partners.html",
+  "register.html",
   "script.js",
   "styles.css",
   "tours.html",
 ]);
 const sessionCookieName = "travelhorizon_admin";
 const sessionLifetimeMs = 12 * 60 * 60 * 1000;
+const customerSessionCookieName = "travelhorizon_customer";
+const customerCsrfCookieName = "travelhorizon_customer_csrf";
+const customerSessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const loginWindowMs = 15 * 60 * 1000;
 const maxLoginAttempts = 5;
+const customerAuthWindowMs = 15 * 60 * 1000;
+const maxCustomerAuthAttempts = 5;
 const contactWindowMs = 15 * 60 * 1000;
 const maxContactAttempts = 5;
 const maxRequestBytes = 256 * 1024;
 const maxContentBytes = 128 * 1024;
+const passwordHashBytes = 64;
+const minimumCustomerPasswordLength = 12;
+const maximumCustomerPasswordBytes = 1024;
 const languages = new Set(["en", "ru", "ky"]);
 const catalogLanguages = ["en", "ru", "ky"];
 const tourFields = [
@@ -270,6 +285,11 @@ function constantTimeEqual(left, right) {
   );
 }
 
+async function hashCustomerPassword(password, salt) {
+  const hash = await scrypt(password, salt, passwordHashBytes);
+  return hash.toString("hex");
+}
+
 function normalizeContent(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Content must be an object keyed by language.");
@@ -329,6 +349,7 @@ async function readJsonBody(request) {
 
 function createApplication({
   store,
+  customerAuthStore,
   adminUsername,
   adminPassword,
   secureCookies = false,
@@ -349,7 +370,11 @@ function createApplication({
     : undefined;
   const sessions = new Map();
   const loginAttempts = new Map();
+  const customerLoginAttempts = new Map();
+  const customerRegistrationAttempts = new Map();
   const contactAttempts = new Map();
+  const dummyPasswordSalt = crypto.randomBytes(16);
+  const dummyPasswordHash = crypto.randomBytes(passwordHashBytes).toString("hex");
   if (!store) throw new Error("A PostgreSQL-backed content store is required.");
 
   function getSession(request) {
@@ -413,6 +438,20 @@ function createApplication({
       return next;
     }
     return current;
+  }
+
+  function getCustomerAuthAttempts(attemptsByAddress, request) {
+    const address =
+      request.socket?.remoteAddress ||
+      request.headers["x-forwarded-for"] ||
+      "unknown";
+    const current = attemptsByAddress.get(address);
+    if (!current || current.resetAt <= Date.now()) {
+      const attempts = { count: 0, resetAt: Date.now() + customerAuthWindowMs };
+      attemptsByAddress.set(address, attempts);
+      return { address, attempts };
+    }
+    return { address, attempts: current };
   }
 
   function cleanSingleLine(value) {
@@ -560,11 +599,372 @@ function createApplication({
     ].join("; ");
   }
 
+  function customerSessionCookie(
+    token,
+    maxAge = Math.floor(customerSessionLifetimeMs / 1000),
+  ) {
+    return [
+      `${customerSessionCookieName}=${token}`,
+      "HttpOnly",
+      "Path=/",
+      "SameSite=Strict",
+      `Max-Age=${maxAge}`,
+      ...(secureCookies ? ["Secure"] : []),
+    ].join("; ");
+  }
+
+  function customerCsrfCookie(
+    token,
+    maxAge = Math.floor(customerSessionLifetimeMs / 1000),
+  ) {
+    return [
+      `${customerCsrfCookieName}=${token}`,
+      "Path=/",
+      "SameSite=Strict",
+      `Max-Age=${maxAge}`,
+      ...(secureCookies ? ["Secure"] : []),
+    ].join("; ");
+  }
+
+  function hasValidCustomerCsrfToken(request) {
+    const cookieToken = parseCookies(request.headers.cookie).get(
+      customerCsrfCookieName,
+    );
+    const headerToken = request.headers["x-csrf-token"];
+    return (
+      typeof cookieToken === "string" &&
+      /^[A-Za-z0-9_-]{43}$/.test(cookieToken) &&
+      typeof headerToken === "string" &&
+      constantTimeEqual(headerToken, cookieToken)
+    );
+  }
+
+  function getCustomerToken(request) {
+    return parseCookies(request.headers.cookie).get(customerSessionCookieName);
+  }
+
+  function isJsonRequest(request) {
+    return (
+      typeof request.headers["content-type"] === "string" &&
+      request.headers["content-type"].split(";")[0].trim().toLowerCase() ===
+        "application/json"
+    );
+  }
+
+  function normalizeCustomerIdentity(body) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return undefined;
+    }
+    const name =
+      typeof body.name === "string" ? cleanSingleLine(body.name) : "";
+    const email =
+      typeof body.email === "string"
+        ? body.email.trim().toLowerCase()
+        : "";
+    if (
+      !name ||
+      name.length > 100 ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return undefined;
+    }
+    return { name, email };
+  }
+
+  function validCustomerPassword(password) {
+    return (
+      typeof password === "string" &&
+      [...password].length >= minimumCustomerPasswordLength &&
+      Buffer.byteLength(password, "utf8") <= maximumCustomerPasswordBytes
+    );
+  }
+
+  function customerTokenHash(token) {
+    return crypto.createHash("sha256").update(token).digest("hex");
+  }
+
+  function customerCookies(token, csrfToken) {
+    return [
+      customerSessionCookie(token),
+      customerCsrfCookie(csrfToken),
+    ];
+  }
+
   async function handleApi(request, response, pathname) {
     if (pathname.startsWith("/api/admin/") && !adminConfigured) {
       sendJson(response, 503, {
         error: "Admin access is not configured for this deployment.",
       });
+      return;
+    }
+
+    if (pathname === "/api/customer/csrf" && request.method === "GET") {
+      const csrfToken = crypto.randomBytes(32).toString("base64url");
+      sendJson(
+        response,
+        200,
+        { csrfToken },
+        { "Set-Cookie": customerCsrfCookie(csrfToken) },
+      );
+      return;
+    }
+
+    if (
+      pathname === "/api/customer/register" &&
+      request.method === "POST"
+    ) {
+      if (!customerAuthStore) {
+        sendJson(response, 503, {
+          error: "Customer authentication is not available.",
+        });
+        return;
+      }
+      if (!isSameOrigin(request) || !hasValidCustomerCsrfToken(request)) {
+        sendJson(response, 403, { error: "Request verification failed." });
+        return;
+      }
+
+      const { attempts } = getCustomerAuthAttempts(
+        customerRegistrationAttempts,
+        request,
+      );
+      if (attempts.count >= maxCustomerAuthAttempts) {
+        sendJson(response, 429, {
+          error: "Too many registration attempts. Try again in 15 minutes.",
+        });
+        return;
+      }
+      attempts.count += 1;
+      if (!isJsonRequest(request)) {
+        sendJson(response, 415, {
+          error: "Request content type must be application/json.",
+        });
+        return;
+      }
+
+      let body;
+      try {
+        body = await readJsonBody(request);
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, { error: error.message });
+        return;
+      }
+      const identity = normalizeCustomerIdentity(body);
+      if (
+        !identity ||
+        !validCustomerPassword(body.password)
+      ) {
+        sendJson(response, 400, {
+          error:
+            "Enter a name, valid email address, and password of at least 12 characters.",
+        });
+        return;
+      }
+
+      const passwordSalt = crypto.randomBytes(16).toString("base64url");
+      const passwordHash = await hashCustomerPassword(
+        body.password,
+        Buffer.from(passwordSalt, "base64url"),
+      );
+      const token = crypto.randomBytes(32).toString("base64url");
+      const csrfToken = crypto.randomBytes(32).toString("base64url");
+      let customer;
+      try {
+        customer = await customerAuthStore.registerUser({
+          ...identity,
+          passwordHash,
+          passwordSalt,
+          tokenHash: customerTokenHash(token),
+          expiresAt: new Date(Date.now() + customerSessionLifetimeMs),
+        });
+      } catch (error) {
+        if (error.code === "23505") {
+          sendJson(response, 409, {
+            error: "An account with that email already exists.",
+          });
+          return;
+        }
+        throw error;
+      }
+
+      sendJson(
+        response,
+        201,
+        { authenticated: true, customer, csrfToken },
+        { "Set-Cookie": customerCookies(token, csrfToken) },
+      );
+      return;
+    }
+
+    if (
+      pathname === "/api/customer/login" &&
+      request.method === "POST"
+    ) {
+      if (!customerAuthStore) {
+        sendJson(response, 503, {
+          error: "Customer authentication is not available.",
+        });
+        return;
+      }
+      if (!isSameOrigin(request) || !hasValidCustomerCsrfToken(request)) {
+        sendJson(response, 403, { error: "Request verification failed." });
+        return;
+      }
+
+      const { address, attempts } = getCustomerAuthAttempts(
+        customerLoginAttempts,
+        request,
+      );
+      if (attempts.count >= maxCustomerAuthAttempts) {
+        sendJson(response, 429, {
+          error: "Too many sign-in attempts. Try again in 15 minutes.",
+        });
+        return;
+      }
+      attempts.count += 1;
+      if (!isJsonRequest(request)) {
+        sendJson(response, 415, {
+          error: "Request content type must be application/json.",
+        });
+        return;
+      }
+
+      let credentials;
+      try {
+        credentials = await readJsonBody(request);
+      } catch (error) {
+        sendJson(response, error.statusCode || 400, { error: error.message });
+        return;
+      }
+      const email =
+        typeof credentials?.email === "string"
+          ? credentials.email.trim().toLowerCase()
+          : "";
+      const password = credentials?.password;
+      if (
+        email.length > 254 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        typeof password !== "string" ||
+        !password ||
+        Buffer.byteLength(password, "utf8") > maximumCustomerPasswordBytes
+      ) {
+        sendJson(response, 400, {
+          error: "Enter a valid email address and password.",
+        });
+        return;
+      }
+
+      const user = await customerAuthStore.findUserByEmail(email);
+      const validStoredCredentials =
+        user &&
+        typeof user.password_salt === "string" &&
+        /^[A-Za-z0-9_-]{22}$/.test(user.password_salt) &&
+        typeof user.password_hash === "string" &&
+        /^[a-f0-9]{128}$/.test(user.password_hash);
+      const salt = validStoredCredentials
+        ? Buffer.from(user.password_salt, "base64url")
+        : dummyPasswordSalt;
+      const expectedHash = validStoredCredentials
+        ? user.password_hash
+        : dummyPasswordHash;
+      const suppliedHash = await hashCustomerPassword(password, salt);
+      const validPassword = constantTimeEqual(suppliedHash, expectedHash);
+      if (!validStoredCredentials || !validPassword) {
+        sendJson(response, 401, {
+          error: "Email or password is incorrect.",
+        });
+        return;
+      }
+
+      customerLoginAttempts.delete(address);
+      const token = crypto.randomBytes(32).toString("base64url");
+      const csrfToken = crypto.randomBytes(32).toString("base64url");
+      await customerAuthStore.createSession(
+        user.id,
+        customerTokenHash(token),
+        new Date(Date.now() + customerSessionLifetimeMs),
+      );
+      sendJson(
+        response,
+        200,
+        {
+          authenticated: true,
+          customer: { id: user.id, name: user.name, email: user.email },
+          csrfToken,
+        },
+        { "Set-Cookie": customerCookies(token, csrfToken) },
+      );
+      return;
+    }
+
+    if (pathname === "/api/customer/me" && request.method === "GET") {
+      if (!customerAuthStore) {
+        sendJson(response, 503, {
+          error: "Customer authentication is not available.",
+        });
+        return;
+      }
+      const token = getCustomerToken(request);
+      if (!token) {
+        sendJson(response, 401, { error: "Sign-in required." });
+        return;
+      }
+      const session = await customerAuthStore.findActiveSession(
+        customerTokenHash(token),
+      );
+      if (!session) {
+        sendJson(response, 401, { error: "Sign-in required." });
+        return;
+      }
+      sendJson(response, 200, {
+        authenticated: true,
+        customer: {
+          id: session.id,
+          name: session.name,
+          email: session.email,
+        },
+      });
+      return;
+    }
+
+    if (
+      pathname === "/api/customer/logout" &&
+      request.method === "POST"
+    ) {
+      if (!customerAuthStore) {
+        sendJson(response, 503, {
+          error: "Customer authentication is not available.",
+        });
+        return;
+      }
+      if (!isSameOrigin(request) || !hasValidCustomerCsrfToken(request)) {
+        sendJson(response, 403, { error: "Request verification failed." });
+        return;
+      }
+      const token = getCustomerToken(request);
+      if (!token) {
+        sendJson(response, 401, { error: "Sign-in required." });
+        return;
+      }
+      const revoked = await customerAuthStore.revokeSession(
+        customerTokenHash(token),
+      );
+      if (!revoked) {
+        sendJson(response, 401, { error: "Sign-in required." });
+        return;
+      }
+      sendJson(
+        response,
+        200,
+        { loggedOut: true },
+        {
+          "Set-Cookie": [
+            customerSessionCookie("", 0),
+            customerCsrfCookie("", 0),
+          ],
+        },
+      );
       return;
     }
 
@@ -962,8 +1362,10 @@ if (require.main === module) {
     try {
       pool = createPool();
       const store = createContentStore(pool);
+      const customerAuthStore = createCustomerAuthStore(pool);
       const { server } = createApplication({
         store,
+        customerAuthStore,
         adminUsername: process.env.ADMIN_USERNAME,
         adminPassword: process.env.ADMIN_PASSWORD,
         secureCookies: process.env.NODE_ENV === "production",
@@ -972,6 +1374,7 @@ if (require.main === module) {
       });
       await initializeDatabase(pool);
       await assertJsonMigrationApplied(pool);
+      await assertCustomerAuthMigrationApplied(pool);
       const port = Number(process.env.PORT || 3000);
       const host = "0.0.0.0";
       server.listen(port, host, () => {

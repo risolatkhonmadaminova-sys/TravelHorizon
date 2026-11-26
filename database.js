@@ -2,6 +2,7 @@ const fs = require("node:fs/promises");
 const { Pool } = require("pg");
 
 const migrationName = "json-content-v1";
+const customerAuthMigrationName = "customer-auth-v1";
 
 function createPool(databaseUrl = process.env.DATABASE_URL) {
   if (typeof databaseUrl !== "string" || !databaseUrl.trim()) {
@@ -84,6 +85,18 @@ async function assertJsonMigrationApplied(pool) {
   }
 }
 
+async function assertCustomerAuthMigrationApplied(pool) {
+  const migration = await pool.query(
+    "SELECT name FROM schema_migrations WHERE name = $1",
+    [customerAuthMigrationName],
+  );
+  if (!migration.rowCount) {
+    throw new Error(
+      "The customer authentication migration has not been applied. Run `npm run db:migrate` before starting the server.",
+    );
+  }
+}
+
 async function readSeedFile(filePath, label) {
   try {
     return JSON.parse(await fs.readFile(filePath, "utf8"));
@@ -159,6 +172,125 @@ async function migrateJsonSeeds(
     ]);
     return { applied: true };
   });
+}
+
+async function migrateCustomerAuth(pool) {
+  return inTransaction(pool, async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock($1)", [738194621]);
+    const existing = await client.query(
+      "SELECT name FROM schema_migrations WHERE name = $1",
+      [customerAuthMigrationName],
+    );
+    if (existing.rowCount) return { applied: false };
+
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS users (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL CHECK (btrim(name) <> ''),
+        email TEXT NOT NULL UNIQUE
+          CHECK (email <> '' AND email = lower(btrim(email))),
+        password_hash TEXT NOT NULL CHECK (password_hash <> ''),
+        password_salt TEXT NOT NULL CHECK (password_salt <> ''),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS customer_sessions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE CHECK (token_hash <> ''),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        expires_at TIMESTAMPTZ NOT NULL,
+        last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS customer_sessions_user_id_idx
+      ON customer_sessions (user_id)
+    `);
+    await client.query(`
+      CREATE INDEX IF NOT EXISTS customer_sessions_expires_at_idx
+      ON customer_sessions (expires_at)
+    `);
+    await client.query("INSERT INTO schema_migrations (name) VALUES ($1)", [
+      customerAuthMigrationName,
+    ]);
+    return { applied: true };
+  });
+}
+
+function createCustomerAuthStore(pool) {
+  return {
+    async findUserByEmail(email) {
+      const { rows } = await pool.query(
+        `SELECT id, name, email, password_hash, password_salt
+         FROM users
+         WHERE email = $1`,
+        [email],
+      );
+      return rows[0];
+    },
+
+    async registerUser({
+      name,
+      email,
+      passwordHash,
+      passwordSalt,
+      tokenHash,
+      expiresAt,
+    }) {
+      return inTransaction(pool, async (client) => {
+        const { rows } = await client.query(
+          `INSERT INTO users (name, email, password_hash, password_salt)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, name, email`,
+          [name, email, passwordHash, passwordSalt],
+        );
+        const user = rows[0];
+        await client.query(
+          `INSERT INTO customer_sessions (user_id, token_hash, expires_at)
+           VALUES ($1, $2, $3)`,
+          [user.id, tokenHash, expiresAt],
+        );
+        return user;
+      });
+    },
+
+    async createSession(userId, tokenHash, expiresAt) {
+      await pool.query(
+        `INSERT INTO customer_sessions (user_id, token_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [userId, tokenHash, expiresAt],
+      );
+    },
+
+    async findActiveSession(tokenHash) {
+      const { rows } = await pool.query(
+        `UPDATE customer_sessions AS customer_session
+         SET last_activity_at = NOW()
+         FROM users AS customer_user
+         WHERE customer_session.user_id = customer_user.id
+           AND customer_session.token_hash = $1
+           AND customer_session.expires_at > NOW()
+         RETURNING
+           customer_session.id AS session_id,
+           customer_user.id,
+           customer_user.name,
+           customer_user.email`,
+        [tokenHash],
+      );
+      return rows[0];
+    },
+
+    async revokeSession(tokenHash) {
+      const result = await pool.query(
+        "DELETE FROM customer_sessions WHERE token_hash = $1",
+        [tokenHash],
+      );
+      return result.rowCount > 0;
+    },
+  };
 }
 
 function createContentStore(pool) {
@@ -253,9 +385,12 @@ function createContentStore(pool) {
 }
 
 module.exports = {
+  assertCustomerAuthMigrationApplied,
   createContentStore,
+  createCustomerAuthStore,
   createPool,
   assertJsonMigrationApplied,
   initializeDatabase,
+  migrateCustomerAuth,
   migrateJsonSeeds,
 };

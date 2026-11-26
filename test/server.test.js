@@ -47,6 +47,7 @@ let server;
 let origin;
 let telegramCalls;
 let store;
+let customerAuthStore;
 
 function createMemoryStore({
   content = { en: {}, ru: {}, ky: {} },
@@ -73,11 +74,64 @@ function createMemoryStore({
   };
 }
 
-async function startServer() {
+function createMemoryCustomerAuthStore() {
+  const users = new Map();
+  const sessions = new Map();
+  let nextId = 1;
+  return {
+    users,
+    sessions,
+    async findUserByEmail(email) {
+      return [...users.values()].find((user) => user.email === email);
+    },
+    async registerUser({
+      name,
+      email,
+      passwordHash,
+      passwordSalt,
+      tokenHash,
+      expiresAt,
+    }) {
+      if ([...users.values()].some((user) => user.email === email)) {
+        const error = new Error("Duplicate email");
+        error.code = "23505";
+        throw error;
+      }
+      const user = {
+        id: `customer-${nextId++}`,
+        name,
+        email,
+        password_hash: passwordHash,
+        password_salt: passwordSalt,
+      };
+      users.set(user.id, user);
+      sessions.set(tokenHash, { userId: user.id, expiresAt });
+      return { id: user.id, name, email };
+    },
+    async createSession(userId, tokenHash, expiresAt) {
+      sessions.set(tokenHash, { userId, expiresAt });
+    },
+    async findActiveSession(tokenHash) {
+      const session = sessions.get(tokenHash);
+      if (!session || session.expiresAt <= Date.now()) return undefined;
+      const user = users.get(session.userId);
+      return user
+        ? { id: user.id, name: user.name, email: user.email }
+        : undefined;
+    },
+    async revokeSession(tokenHash) {
+      return sessions.delete(tokenHash);
+    },
+  };
+}
+
+async function startServer({ secureCookies = false } = {}) {
   const application = createApplication({
     store,
+    customerAuthStore,
     adminUsername,
     adminPassword,
+    secureCookies,
     telegramBotToken: "test-bot-token",
     telegramChatId: "-100123456",
     telegramApiBase: "https://telegram.test",
@@ -93,6 +147,33 @@ async function startServer() {
   server = application.server;
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
+}
+
+async function getCustomerCsrf() {
+  const response = await fetch(`${origin}/api/customer/csrf`);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  return {
+    csrfToken: result.csrfToken,
+    csrfCookie: `travelhorizon_customer_csrf=${result.csrfToken}`,
+  };
+}
+
+function customerRequestHeaders(csrf, extra = {}) {
+  return {
+    "Content-Type": "application/json",
+    Origin: origin,
+    Cookie: csrf.csrfCookie,
+    "X-CSRF-Token": csrf.csrfToken,
+    ...extra,
+  };
+}
+
+function customerSessionCookie(response) {
+  const cookie = response.headers.get("set-cookie") || "";
+  const match = cookie.match(/travelhorizon_customer=([^;,]*)/);
+  assert.ok(match, "customer session cookie should be set");
+  return `travelhorizon_customer=${match[1]}`;
 }
 
 async function signIn(username = adminUsername, password = adminPassword) {
@@ -118,6 +199,7 @@ async function getCsrfToken(cookie) {
 beforeEach(async () => {
   telegramCalls = [];
   store = createMemoryStore();
+  customerAuthStore = createMemoryCustomerAuthStore();
   await startServer();
 });
 
@@ -126,6 +208,23 @@ afterEach(async () => {
     await new Promise((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
+  }
+});
+
+test("customer account pages are served with their corresponding forms", async () => {
+  const pages = [
+    ["login.html", 'id="customer-login-form"'],
+    ["register.html", 'id="customer-register-form"'],
+    ["account.html", 'id="customer-profile"'],
+  ];
+
+  for (const [pathname, expectedMarkup] of pages) {
+    const response = await fetch(`${origin}/${pathname}`);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.ok(html.includes(expectedMarkup));
+    assert.match(html, /href="styles\.css"/);
+    assert.match(html, /src="script\.js"/);
   }
 });
 
@@ -176,6 +275,320 @@ test("admin route shows sign-in until a valid admin session exists", async () =>
     headers: { Cookie: cookie },
   });
   assert.equal(loggedOutSession.status, 401);
+});
+
+test("customer registration normalizes identity and stores only a password hash", async () => {
+  const csrf = await getCustomerCsrf();
+  const password = "correct horse battery staple";
+  const response = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: JSON.stringify({
+      name: "  Aida\n Example ",
+      email: "  AIDA@Example.COM ",
+      password,
+    }),
+  });
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.deepEqual(result.customer, {
+    id: "customer-1",
+    name: "Aida Example",
+    email: "aida@example.com",
+  });
+  assert.equal(result.authenticated, true);
+  assert.equal(typeof result.csrfToken, "string");
+  assert.doesNotMatch(JSON.stringify(result), new RegExp(password));
+
+  const [user] = customerAuthStore.users.values();
+  assert.notEqual(user.password_hash, password);
+  assert.match(user.password_hash, /^[a-f0-9]{128}$/);
+  assert.match(user.password_salt, /^[A-Za-z0-9_-]{22}$/);
+  const setCookie = response.headers.get("set-cookie");
+  assert.match(setCookie, /travelhorizon_customer=/);
+  const sessionToken = setCookie.match(/travelhorizon_customer=([^;,]*)/)[1];
+  assert.equal(JSON.stringify(result).includes(sessionToken), false);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /SameSite=Strict/);
+  assert.match(setCookie, /Path=\//);
+  assert.match(setCookie, /Max-Age=2592000/);
+  assert.doesNotMatch(setCookie, /travelhorizon_admin=/);
+});
+
+test("customer registration rejects invalid fields and malformed JSON", async () => {
+  const csrf = await getCustomerCsrf();
+  for (const body of [
+    { name: "", email: "aida@example.com", password: "correct horse battery staple" },
+    { name: "Aida", email: "not-an-email", password: "correct horse battery staple" },
+    { name: "Aida", email: "aida@example.com", password: "short" },
+  ]) {
+    const response = await fetch(`${origin}/api/customer/register`, {
+      method: "POST",
+      headers: customerRequestHeaders(csrf),
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 400);
+  }
+
+  const malformed = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: '{"name":',
+  });
+  assert.equal(malformed.status, 400);
+
+});
+
+test("customer registration handles duplicate email safely", async () => {
+  const csrf = await getCustomerCsrf();
+  const registration = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: JSON.stringify({
+      name: "Aida",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(registration.status, 201);
+  const duplicateCsrf = await getCustomerCsrf();
+  const duplicate = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(duplicateCsrf),
+    body: JSON.stringify({
+      name: "Another Aida",
+      email: " AIDA@EXAMPLE.COM ",
+      password: "another correct horse battery",
+    }),
+  });
+  assert.equal(duplicate.status, 409);
+});
+
+test("customer login uses generic failures and exposes only the safe profile", async () => {
+  const registrationCsrf = await getCustomerCsrf();
+  await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(registrationCsrf),
+    body: JSON.stringify({
+      name: "Aida Example",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+
+  const csrf = await getCustomerCsrf();
+  const invalid = await fetch(`${origin}/api/customer/login`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: JSON.stringify({
+      email: "aida@example.com",
+      password: "wrong password here",
+    }),
+  });
+  assert.equal(invalid.status, 401);
+  assert.deepEqual(await invalid.json(), {
+    error: "Email or password is incorrect.",
+  });
+
+  const loginCsrf = await getCustomerCsrf();
+  const login = await fetch(`${origin}/api/customer/login`, {
+    method: "POST",
+    headers: customerRequestHeaders(loginCsrf),
+    body: JSON.stringify({
+      email: " AIDA@EXAMPLE.COM ",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(login.status, 200);
+  const loginResult = await login.json();
+  assert.deepEqual(loginResult.customer, {
+    id: "customer-1",
+    name: "Aida Example",
+    email: "aida@example.com",
+  });
+  const cookie = customerSessionCookie(login);
+  assert.match(login.headers.get("set-cookie"), /HttpOnly/);
+
+  const unauthorized = await fetch(`${origin}/api/customer/me`);
+  assert.equal(unauthorized.status, 401);
+  const profile = await fetch(`${origin}/api/customer/me`, {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(profile.status, 200);
+  const profileResult = await profile.json();
+  assert.deepEqual(profileResult.customer, loginResult.customer);
+  assert.doesNotMatch(JSON.stringify(profileResult), /password|salt|token/i);
+});
+
+test("customer session persists across server instances and logout revokes it", async () => {
+  const csrf = await getCustomerCsrf();
+  const registration = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: JSON.stringify({
+      name: "Aida Example",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(registration.status, 201);
+  const sessionCookie = customerSessionCookie(registration);
+  const authResult = await registration.json();
+
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  await startServer();
+
+  const afterRestart = await fetch(`${origin}/api/customer/me`, {
+    headers: { Cookie: sessionCookie },
+  });
+  assert.equal(afterRestart.status, 200);
+
+  const cookies = `${sessionCookie}; travelhorizon_customer_csrf=${authResult.csrfToken}`;
+  const missingCsrf = await fetch(`${origin}/api/customer/logout`, {
+    method: "POST",
+    headers: { Cookie: cookies, Origin: origin },
+  });
+  assert.equal(missingCsrf.status, 403);
+
+  const logout = await fetch(`${origin}/api/customer/logout`, {
+    method: "POST",
+    headers: {
+      Cookie: cookies,
+      Origin: origin,
+      "X-CSRF-Token": authResult.csrfToken,
+    },
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie"), /Max-Age=0/);
+  const revoked = await fetch(`${origin}/api/customer/me`, {
+    headers: { Cookie: sessionCookie },
+  });
+  assert.equal(revoked.status, 401);
+});
+
+test("customer and admin sessions are isolated and customer writes require same-origin CSRF", async () => {
+  const csrf = await getCustomerCsrf();
+  const crossOrigin = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf, { Origin: "https://attacker.example" }),
+    body: JSON.stringify({
+      name: "Aida",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(crossOrigin.status, 403);
+  const csrfMismatch = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf, { "X-CSRF-Token": "invalid" }),
+    body: JSON.stringify({
+      name: "Aida",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(csrfMismatch.status, 403);
+
+  const registration = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: customerRequestHeaders(csrf),
+    body: JSON.stringify({
+      name: "Aida",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  const customerCookie = customerSessionCookie(registration);
+  const adminSessionFromCustomer = await fetch(`${origin}/api/admin/session`, {
+    headers: { Cookie: customerCookie },
+  });
+  assert.equal(adminSessionFromCustomer.status, 401);
+
+  const adminLogin = await signIn();
+  const adminCookie = adminLogin.headers.get("set-cookie").split(";")[0];
+  const customerProfileFromAdmin = await fetch(`${origin}/api/customer/me`, {
+    headers: { Cookie: adminCookie },
+  });
+  assert.equal(customerProfileFromAdmin.status, 401);
+});
+
+test("customer auth endpoints set Secure cookies in production and rate-limit attempts", async () => {
+  await new Promise((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  await startServer({ secureCookies: true });
+
+  const csrf = await getCustomerCsrf();
+  const registrationOrigin = `https://${new URL(origin).host}`;
+  const secureRegistration = await fetch(`${origin}/api/customer/register`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: registrationOrigin,
+      Cookie: csrf.csrfCookie,
+      "X-CSRF-Token": csrf.csrfToken,
+    },
+    body: JSON.stringify({
+      name: "Aida",
+      email: "aida@example.com",
+      password: "correct horse battery staple",
+    }),
+  });
+  assert.equal(secureRegistration.status, 201);
+  assert.match(secureRegistration.headers.get("set-cookie"), /Secure/);
+
+  const registrationLimiterCsrf = await getCustomerCsrf();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const response = await fetch(`${origin}/api/customer/register`, {
+      method: "POST",
+      headers: customerRequestHeaders(registrationLimiterCsrf, {
+        Origin: registrationOrigin,
+      }),
+      body: JSON.stringify({
+        name: "",
+        email: "aida@example.com",
+        password: "correct horse battery staple",
+      }),
+    });
+    assert.equal(response.status, 400);
+  }
+  const registrationThrottled = await fetch(
+    `${origin}/api/customer/register`,
+    {
+      method: "POST",
+    headers: customerRequestHeaders(registrationLimiterCsrf, {
+      Origin: registrationOrigin,
+    }),
+      body: JSON.stringify({
+        name: "",
+        email: "aida@example.com",
+        password: "correct horse battery staple",
+      }),
+    },
+  );
+  assert.equal(registrationThrottled.status, 429);
+
+  const limiterCsrf = await getCustomerCsrf();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const response = await fetch(`${origin}/api/customer/login`, {
+      method: "POST",
+      headers: customerRequestHeaders(limiterCsrf, {
+        Origin: registrationOrigin,
+      }),
+      body: JSON.stringify({ email: "invalid", password: "wrong" }),
+    });
+    assert.equal(response.status, 400);
+  }
+  const throttled = await fetch(`${origin}/api/customer/login`, {
+    method: "POST",
+    headers: customerRequestHeaders(limiterCsrf, {
+      Origin: registrationOrigin,
+    }),
+    body: JSON.stringify({ email: "invalid", password: "wrong" }),
+  });
+  assert.equal(throttled.status, 429);
 });
 
 test("content writes require an admin session and CSRF token and persist", async () => {

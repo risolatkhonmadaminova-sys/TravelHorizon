@@ -5,6 +5,8 @@
  *     description: Public catalog, site content, and contact operations.
  *   - name: Admin
  *     description: Admin session and protected content-management operations.
+ *   - name: Customer
+ *     description: Customer accounts and persistent customer sessions.
  *
  * components:
  *   securitySchemes:
@@ -13,6 +15,21 @@
  *       in: cookie
  *       name: travelhorizon_admin
  *       description: HttpOnly session cookie set by a successful admin login.
+ *     customerSession:
+ *       type: apiKey
+ *       in: cookie
+ *       name: travelhorizon_customer
+ *       description: HttpOnly persistent customer session cookie.
+ *     customerCsrfCookie:
+ *       type: apiKey
+ *       in: cookie
+ *       name: travelhorizon_customer_csrf
+ *       description: SameSite CSRF cookie issued by GET /api/customer/csrf.
+ *     customerCsrfToken:
+ *       type: apiKey
+ *       in: header
+ *       name: X-CSRF-Token
+ *       description: Must match the customer CSRF cookie.
  *     csrfToken:
  *       type: apiKey
  *       in: header
@@ -29,6 +46,73 @@
  *           type: string
  *       example:
  *         error: Request verification failed.
+ *     CustomerProfile:
+ *       type: object
+ *       required: [id, name, email]
+ *       properties:
+ *         id:
+ *           type: string
+ *           format: uuid
+ *         name:
+ *           type: string
+ *           maxLength: 100
+ *         email:
+ *           type: string
+ *           format: email
+ *       additionalProperties: false
+ *     CustomerAuthResponse:
+ *       type: object
+ *       required: [authenticated, customer, csrfToken]
+ *       properties:
+ *         authenticated:
+ *           type: boolean
+ *           enum: [true]
+ *         customer:
+ *           $ref: '#/components/schemas/CustomerProfile'
+ *         csrfToken:
+ *           type: string
+ *           description: Submit in X-CSRF-Token for later state-changing requests.
+ *       additionalProperties: false
+ *     CustomerRegistration:
+ *       type: object
+ *       required: [name, email, password]
+ *       properties:
+ *         name:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *         email:
+ *           type: string
+ *           format: email
+ *           maxLength: 254
+ *           description: Trimmed and normalized to lowercase.
+ *         password:
+ *           type: string
+ *           format: password
+ *           minLength: 12
+ *           maxLength: 1024
+ *       additionalProperties: false
+ *     CustomerLogin:
+ *       type: object
+ *       required: [email, password]
+ *       properties:
+ *         email:
+ *           type: string
+ *           format: email
+ *           maxLength: 254
+ *         password:
+ *           type: string
+ *           format: password
+ *           maxLength: 1024
+ *       additionalProperties: false
+ *     CustomerCsrfResponse:
+ *       type: object
+ *       required: [csrfToken]
+ *       properties:
+ *         csrfToken:
+ *           type: string
+ *           description: Send this value in X-CSRF-Token; the matching cookie is set automatically.
+ *       additionalProperties: false
  *     SaveResult:
  *       type: object
  *       required: [saved]
@@ -362,6 +446,292 @@
  *               $ref: '#/components/schemas/Error'
  *       '500':
  *         description: The content or catalog store could not serve the enquiry.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/customer/csrf:
+ *   get:
+ *     tags: [Customer]
+ *     summary: Get a customer CSRF token
+ *     description: Sets a readable SameSite CSRF cookie and returns its value for the X-CSRF-Token header required by customer registration, login, and logout.
+ *     operationId: getCustomerCsrfToken
+ *     responses:
+ *       '200':
+ *         description: CSRF cookie was set.
+ *         headers:
+ *           Set-Cookie:
+ *             description: travelhorizon_customer_csrf cookie; Secure in production.
+ *             schema:
+ *               type: string
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/CustomerCsrfResponse'
+ *       '500':
+ *         description: An unexpected server error occurred.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/customer/register:
+ *   post:
+ *     tags: [Customer]
+ *     summary: Register a customer account
+ *     description: Requires a same-origin request, the CSRF cookie, and a matching X-CSRF-Token header. Success sets separate HttpOnly customer-session and readable CSRF cookies.
+ *     operationId: registerCustomer
+ *     security:
+ *       - customerCsrfCookie: []
+ *         customerCsrfToken: []
+ *     parameters:
+ *       - in: header
+ *         name: Origin
+ *         required: true
+ *         description: Must match the request host and protocol.
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CustomerRegistration'
+ *     responses:
+ *       '201':
+ *         description: Account created and signed in.
+ *         headers:
+ *           Set-Cookie:
+ *             description: Sets the HttpOnly customer session cookie and a CSRF cookie.
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: string
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/CustomerAuthResponse'
+ *       '400':
+ *         description: Invalid JSON or registration fields.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '403':
+ *         description: Origin or CSRF verification failed.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '409':
+ *         description: An account already exists for this email.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '413':
+ *         description: Request body exceeds the accepted size.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '415':
+ *         description: Request content type must be application/json.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '429':
+ *         description: Too many registration attempts.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '503':
+ *         description: Customer authentication storage is unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '500':
+ *         description: An unexpected server error occurred.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/customer/login:
+ *   post:
+ *     tags: [Customer]
+ *     summary: Sign in a customer
+ *     description: Requires a same-origin request, the CSRF cookie, and a matching X-CSRF-Token header. Invalid credentials receive a generic error.
+ *     operationId: loginCustomer
+ *     security:
+ *       - customerCsrfCookie: []
+ *         customerCsrfToken: []
+ *     parameters:
+ *       - in: header
+ *         name: Origin
+ *         required: true
+ *         description: Must match the request host and protocol.
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/CustomerLogin'
+ *     responses:
+ *       '200':
+ *         description: Signed in; sets customer session and CSRF cookies.
+ *         headers:
+ *           Set-Cookie:
+ *             description: Sets the HttpOnly customer session cookie and a CSRF cookie.
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: string
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/CustomerAuthResponse'
+ *       '400':
+ *         description: Invalid JSON or login fields.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '401':
+ *         description: Email or password is incorrect.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '403':
+ *         description: Origin or CSRF verification failed.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '413':
+ *         description: Request body exceeds the accepted size.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '415':
+ *         description: Request content type must be application/json.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '429':
+ *         description: Too many sign-in attempts.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '503':
+ *         description: Customer authentication storage is unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '500':
+ *         description: An unexpected server error occurred.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/customer/me:
+ *   get:
+ *     tags: [Customer]
+ *     summary: Get the signed-in customer profile
+ *     description: Validates the opaque session cookie against PostgreSQL and returns only safe profile fields.
+ *     operationId: getCustomerProfile
+ *     security:
+ *       - customerSession: []
+ *     responses:
+ *       '200':
+ *         description: Safe customer profile.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [authenticated, customer]
+ *               properties:
+ *                 authenticated:
+ *                   type: boolean
+ *                   enum: [true]
+ *                 customer:
+ *                   $ref: '#/components/schemas/CustomerProfile'
+ *       '401':
+ *         description: No valid customer session exists.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '503':
+ *         description: Customer authentication storage is unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *
+ * /api/customer/logout:
+ *   post:
+ *     tags: [Customer]
+ *     summary: End the current customer session
+ *     description: Requires a valid customer session, a same-origin request, and the CSRF token matching the CSRF cookie. The session is revoked in PostgreSQL.
+ *     operationId: logoutCustomer
+ *     security:
+ *       - customerSession: []
+ *         customerCsrfCookie: []
+ *         customerCsrfToken: []
+ *     parameters:
+ *       - in: header
+ *         name: Origin
+ *         required: true
+ *         description: Must match the request host and protocol.
+ *         schema:
+ *           type: string
+ *     responses:
+ *       '200':
+ *         description: Session was revoked and customer cookies were cleared.
+ *         headers:
+ *           Set-Cookie:
+ *             description: Clears the customer session and CSRF cookies.
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: string
+ *         content:
+ *           application/json:
+ *             example:
+ *               loggedOut: true
+ *       '401':
+ *         description: No valid customer session exists.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '403':
+ *         description: Origin or CSRF verification failed.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '503':
+ *         description: Customer authentication storage is unavailable.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       '500':
+ *         description: An unexpected server error occurred.
  *         content:
  *           application/json:
  *             schema:

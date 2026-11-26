@@ -788,6 +788,135 @@ const translations = {
   },
 };
 
+const customerTranslations = {
+  en: {
+    "site.customer-login.title": "Sign in — TravelHorizon",
+    "site.customer-register.title": "Create account — TravelHorizon",
+    "site.account.title": "Your account — TravelHorizon",
+    "customer.nav.login": "Log in",
+    "customer.nav.register": "Register",
+    "customer.nav.account": "Account",
+    "customer.nav.logout": "Log out",
+    "customer.nav.welcome": "Welcome",
+    "customer.nav.unavailable": "Account status unavailable",
+    "customer.login.kicker": "YOUR TRAVELHORIZON ACCOUNT",
+    "customer.login.title": "Welcome back.",
+    "customer.login.intro": "Sign in to continue to your account.",
+    "customer.login.submit": "Sign in",
+    "customer.login.working": "Signing in…",
+    "customer.login.success": "Signed in. Opening your account…",
+    "customer.login.prompt": "New to TravelHorizon?",
+    "customer.register.kicker": "JOIN TRAVELHORIZON",
+    "customer.register.title": "Make room for discovery.",
+    "customer.register.intro": "Create an account to keep your travel details together.",
+    "customer.register.submit": "Create account",
+    "customer.register.working": "Creating your account…",
+    "customer.register.success": "Your account is ready. Opening it…",
+    "customer.register.prompt": "Already have an account?",
+    "customer.form.name": "Full name",
+    "customer.form.name.placeholder": "Your name",
+    "customer.form.email": "Email address",
+    "customer.form.email.placeholder": "you@example.com",
+    "customer.form.password": "Password",
+    "customer.form.confirm": "Confirm password",
+    "customer.form.password.hint": "Use at least 12 characters.",
+    "customer.form.password.mismatch": "Your passwords do not match.",
+    "customer.form.login.link": "Log in",
+    "customer.form.register.link": "Create an account",
+    "customer.account.kicker": "YOUR TRAVELHORIZON ACCOUNT",
+    "customer.account.title": "Your account.",
+    "customer.account.loading": "Loading your profile…",
+    "customer.account.name": "Name",
+    "customer.account.email": "Email",
+    "customer.account.error": "We couldn’t load your profile. Please try again.",
+    "customer.account.retry": "Try again",
+  },
+  ru: {
+    "site.customer-login.title": "Вход — TravelHorizon",
+    "site.customer-register.title": "Создать аккаунт — TravelHorizon",
+    "site.account.title": "Ваш аккаунт — TravelHorizon",
+    "customer.nav.login": "Войти",
+    "customer.nav.register": "Регистрация",
+    "customer.nav.account": "Аккаунт",
+    "customer.nav.logout": "Выйти",
+    "customer.nav.welcome": "Здравствуйте",
+    "customer.nav.unavailable": "Статус аккаунта недоступен",
+    "customer.login.kicker": "ВАШ АККАУНТ TRAVELHORIZON",
+    "customer.login.title": "С возвращением.",
+    "customer.login.intro": "Войдите, чтобы перейти в аккаунт.",
+    "customer.login.submit": "Войти",
+    "customer.login.working": "Выполняется вход…",
+    "customer.login.success": "Вы вошли. Открываем аккаунт…",
+    "customer.login.prompt": "Впервые в TravelHorizon?",
+    "customer.register.kicker": "ПРИСОЕДИНЯЙТЕСЬ К TRAVELHORIZON",
+    "customer.register.title": "Откройте место для открытий.",
+    "customer.register.intro": "Создайте аккаунт, чтобы хранить данные о поездках.",
+    "customer.register.submit": "Создать аккаунт",
+    "customer.register.working": "Создаём аккаунт…",
+    "customer.register.success": "Аккаунт готов. Открываем…",
+    "customer.register.prompt": "Уже есть аккаунт?",
+    "customer.form.name": "Полное имя",
+    "customer.form.name.placeholder": "Ваше имя",
+    "customer.form.email": "Электронная почта",
+    "customer.form.email.placeholder": "you@example.com",
+    "customer.form.password": "Пароль",
+    "customer.form.confirm": "Подтвердите пароль",
+    "customer.form.password.hint": "Не менее 12 символов.",
+    "customer.form.password.mismatch": "Пароли не совпадают.",
+    "customer.form.login.link": "Войти",
+    "customer.form.register.link": "Создать аккаунт",
+    "customer.account.kicker": "ВАШ АККАУНТ TRAVELHORIZON",
+    "customer.account.title": "Ваш аккаунт.",
+    "customer.account.loading": "Загружаем профиль…",
+    "customer.account.name": "Имя",
+    "customer.account.email": "Электронная почта",
+    "customer.account.error": "Не удалось загрузить профиль. Попробуйте ещё раз.",
+    "customer.account.retry": "Повторить",
+  },
+  ky: {
+    "site.customer-login.title": "Кирүү — TravelHorizon",
+    "site.customer-register.title": "Аккаунт түзүү — TravelHorizon",
+    "site.account.title": "Аккаунтыңыз — TravelHorizon",
+    "customer.nav.login": "Кирүү",
+    "customer.nav.register": "Катталуу",
+    "customer.nav.account": "Аккаунт",
+    "customer.nav.logout": "Чыгуу",
+    "customer.nav.welcome": "Кош келиңиз",
+    "customer.nav.unavailable": "Аккаунттун абалы жеткиликсиз",
+    "customer.login.kicker": "TRAVELHORIZON АККАУНТУҢУЗ",
+    "customer.login.title": "Кайра кош келиңиз.",
+    "customer.login.intro": "Аккаунтуңузга өтүү үчүн кириңиз.",
+    "customer.login.submit": "Кирүү",
+    "customer.login.working": "Кирүүдө…",
+    "customer.login.success": "Кирдиңиз. Аккаунтуңуз ачылууда…",
+    "customer.login.prompt": "TravelHorizon'го биринчи жолу келдиңизби?",
+    "customer.register.kicker": "TRAVELHORIZON'ГО КОШУЛУҢУЗ",
+    "customer.register.title": "Жаңы ачылыштарга жол ачыңыз.",
+    "customer.register.intro": "Сапар маалыматыңызды сактоо үчүн аккаунт түзүңүз.",
+    "customer.register.submit": "Аккаунт түзүү",
+    "customer.register.working": "Аккаунт түзүлүүдө…",
+    "customer.register.success": "Аккаунтуңуз даяр. Ачылууда…",
+    "customer.register.prompt": "Аккаунтуңуз барбы?",
+    "customer.form.name": "Толук аты-жөнү",
+    "customer.form.name.placeholder": "Атыңыз",
+    "customer.form.email": "Электрондук почта",
+    "customer.form.email.placeholder": "you@example.com",
+    "customer.form.password": "Сырсөз",
+    "customer.form.confirm": "Сырсөздү кайталаңыз",
+    "customer.form.password.hint": "Кеминде 12 белги колдонуңуз.",
+    "customer.form.password.mismatch": "Сырсөздөр дал келген жок.",
+    "customer.form.login.link": "Кирүү",
+    "customer.form.register.link": "Аккаунт түзүү",
+    "customer.account.kicker": "TRAVELHORIZON АККАУНТУҢУЗ",
+    "customer.account.title": "Аккаунтуңуз.",
+    "customer.account.loading": "Профилиңиз жүктөлүүдө…",
+    "customer.account.name": "Аты-жөнү",
+    "customer.account.email": "Электрондук почта",
+    "customer.account.error": "Профиль жүктөлгөн жок. Кайра аракет кылыңыз.",
+    "customer.account.retry": "Кайра аракет кылуу",
+  },
+};
+
 function normalizeContentOverrides(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("The backup must contain a language object.");
@@ -825,8 +954,13 @@ const languageSelect = document.querySelector("#language-select");
 const menuToggle = document.querySelector(".menu-toggle");
 const mainNav = document.querySelector(".main-nav");
 let activeLanguage = "en";
+let customerNavActions;
+let customerProfile;
+let customerNavUnavailable = false;
 
 function translate(key) {
+  const customerValue = customerTranslations[activeLanguage]?.[key];
+  if (typeof customerValue === "string") return customerValue;
   const catalogValue = catalogTranslationOverrides[activeLanguage][key];
   if (typeof catalogValue === "string") return catalogValue;
   const languageOverrides = contentOverrides[activeLanguage] || {};
@@ -900,6 +1034,7 @@ function setLanguage(language) {
   }
   updateTourCount();
   updateBookingQuote();
+  renderCustomerNavigation();
 }
 
 const page = document.body.dataset.page || "home";
@@ -925,6 +1060,367 @@ mainNav?.querySelectorAll("a").forEach((link) => {
     mainNav.classList.remove("is-open");
   });
 });
+
+function closeMobileNavigation() {
+  menuToggle?.setAttribute("aria-expanded", "false");
+  if (menuToggle) menuToggle.setAttribute("aria-label", translate("menu.open"));
+  mainNav?.classList.remove("is-open");
+}
+
+function customerNavLink(href, label, pageLink) {
+  const link = document.createElement("a");
+  link.className = "customer-nav-link";
+  link.href = href;
+  link.textContent = label;
+  if (pageLink === page) link.setAttribute("aria-current", "page");
+  link.addEventListener("click", closeMobileNavigation);
+  return link;
+}
+
+function renderCustomerNavigation() {
+  if (!customerNavActions) return;
+  const elements = [];
+
+  if (customerProfile) {
+    const name = document.createElement("span");
+    name.className = "customer-nav-name";
+    name.textContent = customerProfile.name;
+    name.title = `${translate("customer.nav.welcome")}, ${customerProfile.name}`;
+    elements.push(name);
+    elements.push(
+      customerNavLink(
+        "/account.html",
+        translate("customer.nav.account"),
+        "account",
+      ),
+    );
+    const logout = document.createElement("button");
+    logout.className = "customer-nav-logout";
+    logout.type = "button";
+    logout.textContent = translate("customer.nav.logout");
+    logout.addEventListener("click", () => {
+      closeMobileNavigation();
+      void logoutCustomer(logout);
+    });
+    elements.push(logout);
+  } else {
+    elements.push(
+      customerNavLink(
+        "/login.html",
+        translate("customer.nav.login"),
+        "customer-login",
+      ),
+      customerNavLink(
+        "/register.html",
+        translate("customer.nav.register"),
+        "customer-register",
+      ),
+    );
+  }
+
+  if (customerNavUnavailable) {
+    const unavailable = document.createElement("span");
+    unavailable.className = "customer-nav-status";
+    unavailable.setAttribute("role", "status");
+    unavailable.textContent = translate("customer.nav.unavailable");
+    elements.push(unavailable);
+  }
+  customerNavActions.replaceChildren(...elements);
+}
+
+async function readCustomerApiResponse(response) {
+  const responseText = await response.text();
+  let result;
+  try {
+    result = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result)) {
+    if (response.ok) {
+      throw new Error("The server returned an invalid response.");
+    }
+    result = {};
+  }
+  if (!response.ok) {
+    const error = new Error(
+      typeof result.error === "string"
+        ? result.error
+        : `The request failed (${response.status}).`,
+    );
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+
+async function fetchCustomerCsrfToken() {
+  const response = await fetch("/api/customer/csrf", {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const result = await readCustomerApiResponse(response);
+  if (typeof result.csrfToken !== "string") {
+    throw new Error("The server did not provide a CSRF token.");
+  }
+  return result.csrfToken;
+}
+
+async function customerPost(path, body) {
+  const csrfToken = await fetchCustomerCsrfToken();
+  const headers = { "X-CSRF-Token": csrfToken };
+  const options = {
+    method: "POST",
+    credentials: "same-origin",
+    headers,
+  };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(path, options);
+  return readCustomerApiResponse(response);
+}
+
+async function initializeCustomerNavigation() {
+  if (!mainNav) return;
+  customerNavActions = document.createElement("div");
+  customerNavActions.className = "customer-nav-actions";
+  customerNavActions.setAttribute("aria-label", "Customer account");
+  customerNavActions.setAttribute("role", "group");
+  mainNav.append(customerNavActions);
+  renderCustomerNavigation();
+
+  try {
+    const response = await fetch("/api/customer/me", {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (response.status === 401) {
+      customerProfile = undefined;
+      customerNavUnavailable = false;
+      renderCustomerNavigation();
+      return;
+    }
+    const result = await readCustomerApiResponse(response);
+    if (
+      result.authenticated !== true ||
+      typeof result.customer?.id !== "string" ||
+      typeof result.customer?.name !== "string" ||
+      typeof result.customer?.email !== "string"
+    ) {
+      throw new Error("The server returned an invalid customer profile.");
+    }
+    customerProfile = result.customer;
+    customerNavUnavailable = false;
+    renderCustomerNavigation();
+  } catch (error) {
+    customerNavUnavailable = true;
+    renderCustomerNavigation();
+    console.error("Could not check the TravelHorizon customer session.", error);
+  }
+}
+
+function customerRedirectDestination(fallback) {
+  const requestedDestination = new URLSearchParams(window.location.search).get(
+    "next",
+  );
+  if (!requestedDestination) return fallback;
+  try {
+    const target = new URL(requestedDestination, window.location.origin);
+    const allowedPages = new Set([
+      "/",
+      "/index.html",
+      "/tours.html",
+      "/about.html",
+      "/partners.html",
+      "/experiences.html",
+      "/contacts.html",
+      "/account.html",
+    ]);
+    if (target.origin !== window.location.origin || !allowedPages.has(target.pathname)) {
+      return fallback;
+    }
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return fallback;
+  }
+}
+
+function setCustomerFormStatus(status, message, isError = false) {
+  status.removeAttribute("data-i18n");
+  status.textContent = message;
+  status.classList.toggle("is-error", isError);
+  status.classList.toggle("is-success", !isError && Boolean(message));
+}
+
+function initializeCustomerForm() {
+  const form = document.querySelector("[data-customer-form]");
+  const status = document.querySelector("#customer-form-status");
+  const submitButton = form?.querySelector('button[type="submit"]');
+  if (!form || !status || !submitButton) return;
+
+  const mode = form.dataset.customerForm;
+  const register = mode === "register";
+  const confirmation = form.elements.namedItem("confirmPassword");
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+
+    const formData = new FormData(form);
+    const password = String(formData.get("password") || "");
+    if (register && password !== String(formData.get("confirmPassword") || "")) {
+      setCustomerFormStatus(
+        status,
+        translate("customer.form.password.mismatch"),
+        true,
+      );
+      confirmation?.focus();
+      return;
+    }
+
+    submitButton.disabled = true;
+    setCustomerFormStatus(
+      status,
+      translate(
+        register ? "customer.register.working" : "customer.login.working",
+      ),
+    );
+    void (async () => {
+      try {
+        const requestBody = register
+          ? {
+              name: formData.get("name"),
+              email: formData.get("email"),
+              password,
+            }
+          : {
+              email: formData.get("email"),
+              password,
+            };
+        const result = await customerPost(
+          register
+            ? "/api/customer/register"
+            : "/api/customer/login",
+          requestBody,
+        );
+        if (
+          result.authenticated !== true ||
+          typeof result.customer?.id !== "string" ||
+          typeof result.customer?.name !== "string" ||
+          typeof result.customer?.email !== "string"
+        ) {
+          throw new Error("The server returned an invalid customer profile.");
+        }
+        customerProfile = result.customer;
+        customerNavUnavailable = false;
+        renderCustomerNavigation();
+        setCustomerFormStatus(
+          status,
+          translate(
+            register
+              ? "customer.register.success"
+              : "customer.login.success",
+          ),
+        );
+        const destination = customerRedirectDestination(
+          register ? "/account.html" : "/index.html",
+        );
+        window.setTimeout(() => window.location.replace(destination), 450);
+      } catch (error) {
+        setCustomerFormStatus(status, error.message, true);
+        console.error("TravelHorizon customer authentication failed.", error);
+        submitButton.disabled = false;
+      }
+    })();
+  });
+
+  form.addEventListener("input", () => {
+    if (status.classList.contains("is-error")) {
+      setCustomerFormStatus(status, "");
+    }
+  });
+}
+
+async function logoutCustomer(button) {
+  button.disabled = true;
+  try {
+    const result = await customerPost("/api/customer/logout");
+    if (result.loggedOut !== true) {
+      throw new Error("The server did not confirm sign-out.");
+    }
+    customerProfile = undefined;
+    customerNavUnavailable = false;
+    renderCustomerNavigation();
+    if (page === "account") window.location.replace("/index.html");
+  } catch (error) {
+    button.disabled = false;
+    if (error.status === 401) {
+      customerProfile = undefined;
+      customerNavUnavailable = false;
+      renderCustomerNavigation();
+      if (page === "account") {
+        window.location.replace("/login.html?next=%2Faccount.html");
+      }
+      return;
+    }
+    customerNavUnavailable = true;
+    renderCustomerNavigation();
+    console.error("Could not sign out of the TravelHorizon customer account.", error);
+  }
+}
+
+function initializeCustomerAccount() {
+  const profile = document.querySelector("#customer-profile");
+  const status = document.querySelector("#customer-account-status");
+  const retry = document.querySelector("#customer-account-retry");
+  if (!profile || !status || !retry) return;
+
+  const name = profile.querySelector("[data-customer-profile='name']");
+  const email = profile.querySelector("[data-customer-profile='email']");
+  const fields = profile.querySelector(".customer-profile-fields");
+
+  async function loadProfile() {
+    profile.hidden = true;
+    retry.hidden = true;
+    setCustomerFormStatus(status, translate("customer.account.loading"));
+    try {
+      const response = await fetch("/api/customer/me", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (response.status === 401) {
+        const query = new URLSearchParams({ next: "/account.html" });
+        window.location.replace(`/login.html?${query}`);
+        return;
+      }
+      const result = await readCustomerApiResponse(response);
+      if (
+        result.authenticated !== true ||
+        typeof result.customer?.name !== "string" ||
+        typeof result.customer?.email !== "string"
+      ) {
+        throw new Error("The server returned an invalid customer profile.");
+      }
+      name.textContent = result.customer.name;
+      email.textContent = result.customer.email;
+      profile.hidden = false;
+      fields.hidden = false;
+      setCustomerFormStatus(status, "");
+    } catch (error) {
+      setCustomerFormStatus(
+        status,
+        error.message || translate("customer.account.error"),
+        true,
+      );
+      retry.hidden = false;
+      console.error("Could not load the TravelHorizon customer profile.", error);
+    }
+  }
+
+  retry.addEventListener("click", () => void loadProfile());
+  void loadProfile();
+}
 
 const tourFilters = [...document.querySelectorAll("[data-tour-filter]")];
 let tourCards = [...document.querySelectorAll(".tour-card")];
@@ -2311,4 +2807,7 @@ setLanguage(savedLanguage);
 void initializeSiteCatalog();
 void initializeAdminPanel();
 initializeAdminLogin();
+void initializeCustomerNavigation();
+initializeCustomerForm();
+initializeCustomerAccount();
 initializePageMotion();

@@ -192,7 +192,10 @@ experiences. The schema contains:
 - `catalog_items`: one row per tour or experience, including its type, order,
   filters/topic, localized fields, image attribution, and listing URL.
 - `catalog_state`: whether the catalog has been initialized or reset.
-- `schema_migrations`: records the one-time seed import.
+- `users`: customer account records, including password hashes and salts.
+- `customer_sessions`: hashed customer session tokens, expiry times, and user
+  references. Sessions are removed automatically when their user is deleted.
+- `schema_migrations`: records applied database migrations.
 
 The JSON files are retained and versioned only as the initial import source;
 the application does not use them for API reads or writes after migration.
@@ -202,8 +205,10 @@ To migrate manually, set `DATABASE_URL` to the target database and run
 field, image attribution, tour filter, and experience link from the existing
 seed files. A migration record makes repeat runs safe and prevents overwriting
 subsequent Admin Panel edits. The normal server startup also initializes the
-schema. `npm start` applies the migration first, and the server fails fast if
-the seed migration has not been applied.
+schema. `npm start` applies the migrations first, including the customer-auth
+schema migration. The `users` and `customer_sessions` tables provide database
+storage for the customer registration, login, profile, and logout API. Session
+tokens are stored as hashes and expire after 30 days.
 
 ## Tests
 
